@@ -40,6 +40,18 @@ const pages = [
     titleIncludes: 'FAA',
     bodyIncludes: 'Fleet Air Arm Association',
   },
+  {
+    name: 'album',
+    path: '/Album/image1.html',
+    titleIncludes: 'Gallery: Image',
+    bodyIncludes: 'Gallery: Image',
+  },
+  {
+    name: 'notfound',
+    path: '/404.html',
+    titleIncludes: 'Page Not Found',
+    bodyIncludes: 'PAGE NOT FOUND',
+  },
 ];
 
 function slugify(input) {
@@ -67,7 +79,30 @@ async function main() {
       throw new Error(`Failed to load ${targetUrl}: ${response ? response.status() : 'no response'}`);
     }
 
+    const toolbarCount = await page.locator('#site-toolbar').count();
+    if (toolbarCount !== 1) {
+      throw new Error(`Site toolbar missing on ${entry.path}`);
+    }
+
+    const footerCount = await page.locator('#site-footer').count();
+    if (footerCount !== 1) {
+      throw new Error(`Site footer missing on ${entry.path}`);
+    }
+
     if (entry.name === 'guestbook') {
+      const historicEntries = await page.locator('#guestbook-archive').innerText();
+      if (!historicEntries.includes('Samantha Massey') || !historicEntries.includes('Adam Pode')) {
+        throw new Error('Historic guestbook entries were not seeded on the page.');
+      }
+
+      const archiveNames = page.locator('#guestbook-archive .guestbook-entry h3');
+      const archiveCount = await archiveNames.count();
+      const firstArchiveName = await archiveNames.first().innerText();
+      const lastArchiveName = await archiveNames.nth(archiveCount - 1).innerText();
+      if (firstArchiveName !== 'Samantha Massey' || lastArchiveName !== 'Jenny Liddell') {
+        throw new Error(`Guestbook archive order is wrong: first=${firstArchiveName}, last=${lastArchiveName}`);
+      }
+
       await page.getByRole('button', { name: 'POST TO GUESTBOOK' }).click();
       await page.waitForFunction(
         () => document.getElementById('guestbook-status')?.textContent?.includes('Please enter your name.'),

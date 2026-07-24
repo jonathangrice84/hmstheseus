@@ -1,0 +1,54 @@
+name: Promote Staging to Live
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        description: Source repository to promote from
+        required: true
+        default: jonathangrice84/hmstheseus-staging
+      source_ref:
+        description: Source branch or ref to copy
+        required: true
+        default: main
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout live repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout staging source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repo }}
+          ref: ${{ inputs.source_ref }}
+          path: staging-source
+          fetch-depth: 1
+
+      - name: Sync staging into live
+        run: |
+          rsync -a --delete \
+            --exclude '.git' \
+            --exclude '.github' \
+            staging-source/ ./
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet; then
+            echo "No changes to promote."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Promote staging to live"
+          git push
